@@ -376,23 +376,31 @@ function fetchWeather(){
     '&past_days=2&forecast_days=3&temperature_unit=fahrenheit&precipitation_unit=inch&timezone=auto';
   fetch(url).then(function(r){return r.json();}).then(function(d){
     const now=new Date();
-    let rain48=0, rainNext24=0, rainStart=null;
+    let rain48=0, rainStart=null, rainStartIdx=-1;
     const times=d.hourly.time, pr=d.hourly.precipitation;
     for(let i=0;i<times.length;i++){
       const th=new Date(times[i]);
       const diffH=(th-now)/3600000;
       if(diffH<=0 && diffH>=-48) rain48+=pr[i]||0;
-      if(diffH>0 && diffH<=24) rainNext24+=pr[i]||0;
-      if(diffH>0 && rainStart===null && (pr[i]||0)>=0.02) rainStart=th;
+      if(diffH>0 && rainStart===null && (pr[i]||0)>=0.02){ rainStart=th; rainStartIdx=i; }
     }
-    const rainStartLabel = rainStart ? whenLabel(rainStart, now) : "soon";
+    let rainComing=0;
+    if(rainStartIdx>=0){
+      const startMs=rainStart.getTime();
+      for(let i=rainStartIdx;i<times.length;i++){
+        if((new Date(times[i]).getTime()-startMs) <= 24*3600000) rainComing+=pr[i]||0; else break;
+      }
+    }
+    const rainStartLabel = rainStart ? whenLabel(rainStart, now) : null;
+    let rainStartToday=false;
+    if(rainStart){ const a=new Date(now); a.setHours(0,0,0,0); const b=new Date(rainStart); b.setHours(0,0,0,0); rainStartToday=(a.getTime()===b.getTime()); }
     const dt=d.daily.time, dp=d.daily.precipitation_sum, dtmax=d.daily.temperature_2m_max;
     let ti=dt.indexOf(localDateStr(now)); if(ti<0) ti=Math.min(2,dt.length-1);
     const tmaxToday=dtmax[ti];
     let nextRainLabel="none in forecast";
     for(let i=ti;i<dt.length;i++){ if(dp[i]>=0.1){ nextRainLabel=(i===ti)?"today":dayName(new Date(dt[i]+"T00:00:00")); break; } }
     const asOf=now.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'});
-    weather={rain48:rain48,rainNext24:rainNext24,rainStartLabel:rainStartLabel,tmaxToday:tmaxToday,nextRainLabel:nextRainLabel,asOf:asOf};
+    weather={rain48:rain48,rainComing:rainComing,rainStartLabel:rainStartLabel,rainStartToday:rainStartToday,tmaxToday:tmaxToday,nextRainLabel:nextRainLabel,asOf:asOf};
     weatherErr=false;
     refresh();
   }).catch(function(){ weatherErr=true; refresh(); });
@@ -408,8 +416,8 @@ function applyOrders(day, phase){
   tag.textContent="My weather";
 
   if(weatherErr){ wx.textContent="weather offline — using the schedule below"; }
-  else if(!weather){ wx.textContent="checking weather\u2026"; }
-  else { wx.textContent='rain 48h '+weather.rain48.toFixed(1)+'"  \u00b7  high '+Math.round(weather.tmaxToday)+'\u00b0  \u00b7  next rain '+weather.nextRainLabel+'  \u00b7  as of '+weather.asOf; }
+  else if(!weather){ wx.textContent="checking weather…"; }
+  else { wx.textContent='rain 48h '+weather.rain48.toFixed(1)+'"  ·  high '+Math.round(weather.tmaxToday)+'°  ·  next rain '+weather.nextRainLabel+'  ·  as of '+weather.asOf; }
 
   if(day<1){
     o.classList.add("done");
@@ -421,35 +429,37 @@ function applyOrders(day, phase){
   let mode="water";
   if(weather && !weatherErr){
     if(weather.rain48>=0.5) mode="skip";
-    else if(weather.rainNext24>=0.4) mode="hold";
+    else if(weather.rainComing>=0.4 && weather.rainStartToday) mode="hold";
     else if(weather.tmaxToday>=90) mode="heavy";
   }
-  const cadence = phase===1 ? "daily right now" : phase===2 ? "every 2\u20133 days right now" : "about weekly right now";
+  const cadence = phase===1 ? "daily right now" : phase===2 ? "every 2–3 days right now" : "about weekly right now";
+  const comingLater = weather && !weatherErr && weather.rainComing>=0.4 && !weather.rainStartToday;
+  const headsUp = comingLater ? ' Heads-up: ~'+weather.rainComing.toFixed(2)+'" of rain expected '+weather.rainStartLabel+', so you can skip once it lands.' : '';
 
   if(mode==="skip"){
     o.classList.add("skip");
-    head.textContent="Skip today \u2014 the rain covered it";
+    head.textContent="Skip today — the rain covered it";
     det.textContent=weather.rain48.toFixed(1)+'" of rain in the last two days. Let the beds ride and poke the thirsty root balls before watering anything. New sod still wants a light pass if the surface is dry. (Normal cadence: '+cadence+'.)';
   } else if(mode==="hold"){
     o.classList.add("hold");
-    head.textContent='Hold off \u2014 ~'+weather.rainNext24.toFixed(2)+'" on the way';
-    det.textContent="Starting "+weather.rainStartLabel+". Let it do the work; re-check this evening in case it misses you. (Normal cadence: "+cadence+".)";
+    head.textContent='Hold off — ~'+weather.rainComing.toFixed(2)+'" on the way';
+    det.textContent="Starting "+weather.rainStartLabel+", close enough to count on. Let it do the work, then re-check this evening in case it misses you. (Normal cadence: "+cadence+".)";
   } else if(mode==="heavy"){
     o.classList.add("heavy");
-    head.textContent="Water, and go heavy \u2014 heat incoming";
-    det.textContent="High of "+Math.round(weather.tmaxToday)+"\u00b0 and no rain. Deep-soak now and re-check the thirsty plants (magnolia, plum, cherry, hydrangea, arborvitae) this evening. Sod: keep it damp 1\u20132\u00d7 today.";
+    head.textContent="Water, and go heavy — heat incoming";
+    det.textContent="High of "+Math.round(weather.tmaxToday)+"° today. Deep-soak now and re-check the thirsty plants (magnolia, plum, cherry, hydrangea, arborvitae) this evening. Sod: keep it damp 1–2× today."+headsUp;
   } else if(phase===1){
     o.classList.add("p1");
     head.textContent="Water everything today.";
-    det.textContent="Day "+day+" of the first two weeks. Every plant on both runs gets a soak \u2014 the stretch that decides whether they make it. New sod wants a light pass 1\u20132\u00d7 a day until it roots.";
+    det.textContent="Day "+day+" of the first two weeks. Every plant on both runs gets a soak — the stretch that decides whether they make it. New sod wants a light pass 1–2× a day until it roots."+headsUp;
   } else if(phase===2){
     o.classList.add("p2");
     head.textContent="Thirsty every 2 days, the rest every 3.";
-    det.textContent="Day "+day+". Prioritize the orange-tagged plants (magnolia, plum, cherry, hydrangea, arborvitae, gold arborvitae). Catmint & dianthus can drop to weekly now.";
+    det.textContent="Day "+day+". Prioritize the orange-tagged plants (magnolia, plum, cherry, hydrangea, arborvitae, gold arborvitae). Catmint & dianthus can drop to weekly now."+headsUp;
   } else {
     o.classList.add("p3");
     head.textContent="About once a week now.";
-    det.textContent="Day "+day+". Growth is slowing \u2014 keep root balls from drying. Don't forget the deep November soak on the evergreens.";
+    det.textContent="Day "+day+". Growth is slowing — keep root balls from drying. Don't forget the deep November soak on the evergreens."+headsUp;
   }
 }
 
