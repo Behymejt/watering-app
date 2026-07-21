@@ -69,6 +69,10 @@
   .orders.p2{background:linear-gradient(135deg,var(--water) 0%,var(--water-bright) 100%);}
   .orders.p3{background:linear-gradient(135deg,#2a5a1a 0%,var(--leaf-bright) 100%);}
   .orders.done{background:linear-gradient(135deg,#5a5148 0%,#7a6f62 100%);}
+  .orders.skip{background:linear-gradient(135deg,#155e7e 0%,#2e93bd 100%);}
+  .orders.hold{background:linear-gradient(135deg,#1a5a72 0%,#3f7f97 100%);}
+  .orders.heavy{background:linear-gradient(135deg,#9c4a1e 0%,#c1622b 100%);}
+  .orders .wx{font-family:'Roboto Mono',monospace;font-size:11.5px;opacity:.9;margin:9px 0 0;letter-spacing:.01em;}
   .orders .tag{
     font-family:'Barlow Condensed',sans-serif; font-weight:600; text-transform:uppercase;
     letter-spacing:.12em; font-size:13px; opacity:.9; margin:0 0 4px;
@@ -175,6 +179,7 @@
     <p class="tag" id="ordersTag">Today's plan</p>
     <p class="headline" id="ordersHead">—</p>
     <p class="detail" id="ordersDetail">—</p>
+    <p class="wx" id="ordersWx"></p>
   </div>
 
   <p class="section-label">The taper — from planting day</p>
@@ -351,45 +356,113 @@ const dateInput=document.getElementById("plantdate");
 function fmt(d){return d.toLocaleDateString('en-US',{month:'short',day:'numeric'});}
 function addDays(d,n){const x=new Date(d);x.setDate(x.getDate()+n);return x;}
 
+const LAT=39.0, LON=-84.2;
+let weather=null, weatherErr=false;
+
+function localDateStr(dt){const y=dt.getFullYear();const m=String(dt.getMonth()+1).padStart(2,'0');const da=String(dt.getDate()).padStart(2,'0');return y+'-'+m+'-'+da;}
+function dayName(dt){return dt.toLocaleDateString('en-US',{weekday:'short'});}
+
+function fetchWeather(){
+  const url='https://api.open-meteo.com/v1/forecast?latitude='+LAT+'&longitude='+LON+
+    '&hourly=precipitation&daily=precipitation_sum,temperature_2m_max'+
+    '&past_days=2&forecast_days=3&temperature_unit=fahrenheit&precipitation_unit=inch&timezone=auto';
+  fetch(url).then(function(r){return r.json();}).then(function(d){
+    const now=new Date();
+    let rain48=0, rainNext24=0;
+    const times=d.hourly.time, pr=d.hourly.precipitation;
+    for(let i=0;i<times.length;i++){
+      const diffH=(new Date(times[i])-now)/3600000;
+      if(diffH<=0 && diffH>=-48) rain48+=pr[i]||0;
+      if(diffH>0 && diffH<=24) rainNext24+=pr[i]||0;
+    }
+    const dt=d.daily.time, dp=d.daily.precipitation_sum, dtmax=d.daily.temperature_2m_max;
+    let ti=dt.indexOf(localDateStr(now)); if(ti<0) ti=Math.min(2,dt.length-1);
+    const tmaxToday=dtmax[ti];
+    let nextRainLabel="none in forecast";
+    for(let i=ti;i<dt.length;i++){ if(dp[i]>=0.1){ nextRainLabel=(i===ti)?"today":dayName(new Date(dt[i]+"T00:00:00")); break; } }
+    const asOf=now.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'});
+    weather={rain48:rain48,rainNext24:rainNext24,tmaxToday:tmaxToday,nextRainLabel:nextRainLabel,asOf:asOf};
+    weatherErr=false;
+    refresh();
+  }).catch(function(){ weatherErr=true; refresh(); });
+}
+
+function applyOrders(day, phase){
+  const o=document.getElementById("orders");
+  const tag=document.getElementById("ordersTag");
+  const head=document.getElementById("ordersHead");
+  const det=document.getElementById("ordersDetail");
+  const wx=document.getElementById("ordersWx");
+  o.className="orders";
+  tag.textContent="My weather";
+
+  if(weatherErr){ wx.textContent="weather offline — using the schedule below"; }
+  else if(!weather){ wx.textContent="checking weather\u2026"; }
+  else { wx.textContent='rain 48h '+weather.rain48.toFixed(1)+'"  \u00b7  high '+Math.round(weather.tmaxToday)+'\u00b0  \u00b7  next rain '+weather.nextRainLabel+'  \u00b7  as of '+weather.asOf; }
+
+  if(day<1){
+    o.classList.add("done");
+    head.textContent="Set your planting date";
+    det.textContent="Pick the day they went in the ground and this updates to tell you exactly what to water today.";
+    return;
+  }
+
+  let mode="water";
+  if(weather && !weatherErr){
+    if(weather.rain48>=0.5) mode="skip";
+    else if(weather.rainNext24>=0.4) mode="hold";
+    else if(weather.tmaxToday>=90) mode="heavy";
+  }
+  const cadence = phase===1 ? "daily right now" : phase===2 ? "every 2\u20133 days right now" : "about weekly right now";
+
+  if(mode==="skip"){
+    o.classList.add("skip");
+    head.textContent="Skip today \u2014 the rain covered it";
+    det.textContent=weather.rain48.toFixed(1)+'" of rain in the last two days. Let the beds ride and poke the thirsty root balls before watering anything. New sod still wants a light pass if the surface is dry. (Normal cadence: '+cadence+'.)';
+  } else if(mode==="hold"){
+    o.classList.add("hold");
+    head.textContent="Hold off \u2014 rain's on the way";
+    det.textContent="Meaningful rain expected soon. Wait and let it do the work; re-check this evening in case it misses you. (Normal cadence: "+cadence+".)";
+  } else if(mode==="heavy"){
+    o.classList.add("heavy");
+    head.textContent="Water, and go heavy \u2014 heat incoming";
+    det.textContent="High of "+Math.round(weather.tmaxToday)+"\u00b0 and no rain. Deep-soak now and re-check the thirsty plants (magnolia, plum, cherry, hydrangea, arborvitae) this evening. Sod: keep it damp 1\u20132\u00d7 today.";
+  } else if(phase===1){
+    o.classList.add("p1");
+    head.textContent="Water everything today.";
+    det.textContent="Day "+day+" of the first two weeks. Every plant on both runs gets a soak \u2014 the stretch that decides whether they make it. New sod wants a light pass 1\u20132\u00d7 a day until it roots.";
+  } else if(phase===2){
+    o.classList.add("p2");
+    head.textContent="Thirsty every 2 days, the rest every 3.";
+    det.textContent="Day "+day+". Prioritize the orange-tagged plants (magnolia, plum, cherry, hydrangea, arborvitae, gold arborvitae). Catmint & dianthus can drop to weekly now.";
+  } else {
+    o.classList.add("p3");
+    head.textContent="About once a week now.";
+    det.textContent="Day "+day+". Growth is slowing \u2014 keep root balls from drying. Don't forget the deep November soak on the evergreens.";
+  }
+}
+
 function refresh(){
   const plant=new Date(dateInput.value+"T00:00:00");
   if(isNaN(plant)){return;}
   const today=new Date();today.setHours(0,0,0,0);
   const day=Math.floor((today-plant)/86400000)+1;
-  document.getElementById("daypill").textContent = day<1 ? "not planted yet" : `Day ${day}`;
+  document.getElementById("daypill").textContent = day<1 ? "not planted yet" : "Day "+day;
 
-  document.querySelector('[data-range="1"]').textContent=`${fmt(plant)} – ${fmt(addDays(plant,13))}`;
-  document.querySelector('[data-range="2"]').textContent=`${fmt(addDays(plant,14))} – ${fmt(addDays(plant,89))}`;
-  document.querySelector('[data-range="3"]').textContent=`${fmt(addDays(plant,90))} → freeze`;
-  document.querySelector('[data-range="4"]').textContent="~ Nov 1–15";
+  document.querySelector('[data-range="1"]').textContent=fmt(plant)+' \u2013 '+fmt(addDays(plant,13));
+  document.querySelector('[data-range="2"]').textContent=fmt(addDays(plant,14))+' \u2013 '+fmt(addDays(plant,89));
+  document.querySelector('[data-range="3"]').textContent=fmt(addDays(plant,90))+' \u2192 freeze';
+  document.querySelector('[data-range="4"]').textContent="~ Nov 1\u201315";
 
   let phase = day<=14?1 : day<=90?2 : 3;
-  document.querySelectorAll(".phase").forEach(p=>{p.classList.toggle("active", +p.dataset.phase===phase);});
+  document.querySelectorAll(".phase").forEach(function(p){p.classList.toggle("active", +p.dataset.phase===phase);});
 
-  const o=document.getElementById("orders");
-  const head=document.getElementById("ordersHead");
-  const det=document.getElementById("ordersDetail");
-  o.className="orders";
-  if(day<1){
-    o.classList.add("done");
-    head.textContent="Set your planting date";
-    det.textContent="Pick the day they went in the ground and this updates to tell you exactly what to water today.";
-  } else if(phase===1){
-    o.classList.add("p1");
-    head.textContent="Water everything today.";
-    det.textContent=`Day ${day} of the first two weeks. Every plant on both runs gets a soak — this is the stretch that decides whether they make it. Skip only if it genuinely poured today. New sod wants a light pass 1–2× a day until it roots.`;
-  } else if(phase===2){
-    o.classList.add("p2");
-    head.textContent="Thirsty plants every 2 days, the rest every 3.";
-    det.textContent=`Day ${day}. Prioritize the orange-tagged plants (magnolia, plum, cherry, hydrangea, arborvitae, gold arborvitae). Catmint & dianthus can drop to weekly now. In a 90°+ heat wave, check the thirsty ones daily.`;
-  } else {
-    o.classList.add("p3");
-    head.textContent="About once a week now.";
-    det.textContent=`Day ${day}. Growth is slowing for the season — just keep root balls from fully drying. Don't forget the deep November soak on the evergreens before the freeze.`;
-  }
+  applyOrders(day, phase);
 }
+
 dateInput.addEventListener("change",refresh);
 refresh();
+fetchWeather();
 </script>
 <script>
 if ('serviceWorker' in navigator) {
