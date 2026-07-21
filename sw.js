@@ -1,6 +1,6 @@
 // Watering Calendar — offline cache
 // Caches the app on first load so it opens with no signal (e.g. out in the yard).
-const CACHE = 'watering-calendar-v4';
+const CACHE = 'watering-calendar-v5';
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['./', './index.html'])));
