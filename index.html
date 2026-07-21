@@ -229,6 +229,7 @@
     <li><span class="k">Heat wave</span><div>90°F+ stretch → check the thirsty plants daily even in the every-2–3-day phase; they can wilt by afternoon.</div></li>
     <li><span class="k">After rain</span><div>Skip the day only if it truly soaked in — a wet bed can still hide a dry root ball.</div></li>
     <li><span class="k">Trimmed</span><div>Spirea & burning bush were cut back — go lighter until they releaf (less foliage = less thirst).</div></li>
+    <li><span class="k">New sod</span><div>Keep it damp with a light pass <b>1–2× a day</b> until it roots (~2 weeks), then taper — it’s on its own schedule, not the plant taper.</div></li>
   </ul>
 
   <footer>
@@ -243,36 +244,37 @@ const svgCheck = '<svg viewBox="0 0 24 24" fill="none"><path d="M4 12.5l5 5L20 6
 const runs = [
   {
     id:"front",
-    spigot:"Front spigot — at New Large Taxus",
+    spigot:"Front spigot · 2-way splitter",
     name:"Front run",
-    route:"Work out from the spigot, then run the hose up the side border last and reel it back.",
+    route:"Spigot has a 2-way splitter. Do path 1, then flip the splitter and do path 2.",
     plants:[
-      {z:"Zone 1 · Start at the spigot (foundation)", n:"New Large Taxus ×3", m:"At the spigot · hates wet feet · one was a replacement", s:"~90 sec ea", t:"moderate"},
-      {n:"Golden Arborvitae", m:"By garage · evergreen, needs Nov soak · cultivar TBD", s:"~2 min", t:"thirsty"},
-      {n:"Gold Mound Spirea ×3", m:"Foundation · go light until they leaf back out", s:"~45 sec ea", t:"moderate"},
-      {n:"Gold Mop Cypress", m:"Foundation", s:"~60 sec", t:"moderate"},
+      {z:"Splitter path 1", n:"Ann Magnolia", m:"New tree", s:"~2 min", t:"thirsty"},
+      {n:"Dwarf Lilac ×3", m:"Hates wet feet", s:"~45 sec ea", t:"moderate"},
       {n:"Cistena Plum", m:"New tree", s:"~2 min", t:"thirsty"},
-      {z:"Zone 2 · Front island bed", n:"Weeping Cherry", m:"New tree", s:"~2 min", t:"thirsty"},
-      {n:"Globe Blue Spruce", m:"Evergreen · don't leave soggy", s:"~90 sec", t:"moderate"},
+      {n:"Gold Mop Cypress", m:"", s:"~60 sec", t:"moderate"},
       {n:"Drift Rose — Pink ×7", m:"", s:"~45 sec ea", t:"moderate"},
+      {n:"Weeping Cherry", m:"New tree", s:"~2 min", t:"thirsty"},
+      {z:"Splitter path 2 · flip the splitter", n:"New Large Taxus ×3", m:"Hates wet feet · one was a replacement", s:"~90 sec ea", t:"moderate"},
+      {n:"Gold Mound Spirea ×3", m:"Go light until they leaf back out", s:"~45 sec ea", t:"moderate"},
       {n:"Daylilies ×3", m:"Tough", s:"~30 sec ea", t:"moderate"},
       {n:"Dianthus Firewitch ×6", m:"Hates wet feet", s:"~20 sec ea", t:"low"},
-      {z:"Zone 3 · Up the side border (farthest — reel back after)", n:"Dwarf Lilac ×3", m:"Hates wet feet", s:"~45 sec ea", t:"moderate"},
-      {n:"Ann Magnolia", m:"New tree · far end of the run", s:"~2 min", t:"thirsty"}
+      {n:"Globe Blue Spruce", m:"Evergreen · don\'t leave soggy", s:"~90 sec", t:"moderate"},
+      {n:"Golden Arborvitae", m:"By garage · evergreen, needs Nov soak · cultivar TBD", s:"~2 min", t:"thirsty"}
     ]
   },
   {
     id:"back",
     spigot:"Back spigot — far back-right by the steppers",
     name:"Back run",
-    route:"Start at the corner nearest the spigot and work around the patio bed.",
+    route:"Start at the corner nearest the spigot, work around the patio bed, finish with the new sod.",
     plants:[
       {z:"Zone 1 · Nearest the spigot (back-right)", n:"Arborvitae ×3", m:"Techny (placeholder) · Nov soak critical", s:"~2 min ea", t:"thirsty"},
       {n:"Catmint ×3", m:"Drought-lover — ease off first", s:"~20 sec ea", t:"low"},
-      {z:"Zone 2 · Around the patio bed", n:"Drift Rose — Red ×5", m:"", s:"~45 sec ea", t:"moderate"},
+      {z:"Zone 2 · Around the patio bed", n:"Drift Rose — Red ×6", m:"", s:"~45 sec ea", t:"moderate"},
       {n:"Strawberry Sundae Hydrangea", m:"Wilts fastest — watch it in heat", s:"~2 min", t:"thirsty"},
       {n:"Fine Line Buckthorn", m:"Far end", s:"~60 sec", t:"moderate"},
-      {z:"Zone 3 · Corner (only when it's hot)", n:"Burning Bush", m:"Existing/established · pull mulch back off trunk", s:"as needed", t:"low"}
+      {z:"Zone 3 · Corner (only when it\'s hot)", n:"Burning Bush", m:"Existing/established · pull mulch back off trunk", s:"as needed", t:"low"},
+      {z:"Zone 4 · New sod (different rules)", n:"New sod", m:"Keep surface damp ~2 wks until it roots, then taper — its own schedule", s:"1–2×/day", t:"thirsty"}
     ]
   }
 ];
@@ -375,7 +377,7 @@ function refresh(){
   } else if(phase===1){
     o.classList.add("p1");
     head.textContent="Water everything today.";
-    det.textContent=`Day ${day} of the first two weeks. Every plant on both runs gets a soak — this is the stretch that decides whether they make it. Skip only if it genuinely poured today.`;
+    det.textContent=`Day ${day} of the first two weeks. Every plant on both runs gets a soak — this is the stretch that decides whether they make it. Skip only if it genuinely poured today. New sod wants a light pass 1–2× a day until it roots.`;
   } else if(phase===2){
     o.classList.add("p2");
     head.textContent="Thirsty plants every 2 days, the rest every 3.";
